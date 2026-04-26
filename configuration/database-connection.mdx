@@ -1,0 +1,132 @@
+---
+title: "Connecting a source database to BoardPulse AI"
+description: "How to point BoardPulse AI at your PostgreSQL or MySQL database, restrict which tables the AI can query, and verify the connection."
+---
+
+BoardPulse AI can connect to any PostgreSQL or MySQL database you own. Once connected, the AI inspects the schema of the tables you approve, and uses that schema to generate accurate SQL queries in response to natural-language questions. This page walks through the full setup process.
+
+## Supported databases
+
+<CardGroup cols={2}>
+  <Card title="PostgreSQL" icon="elephant">
+    Primary supported database. Use the `postgresql+psycopg://` driver prefix in your connection URL.
+  </Card>
+  <Card title="MySQL" icon="database">
+    Supported via the `pymysql` driver. Use `mysql+pymysql://` in your connection URL.
+  </Card>
+</CardGroup>
+
+---
+
+## Connect your database
+
+<Steps>
+  <Step title="Set DEFAULT_SOURCE_DATABASE_URL">
+    Add the SQLAlchemy connection URL for your source database to `.env`. Use the appropriate driver prefix for your database:
+
+    ```env
+    # PostgreSQL
+    DEFAULT_SOURCE_DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
+
+    # MySQL
+    DEFAULT_SOURCE_DATABASE_URL=mysql+pymysql://user:password@host:3306/dbname
+    ```
+
+    The URL format follows the [SQLAlchemy connection URL](https://docs.sqlalchemy.org/en/20/core/engines.html#database-urls) convention: `dialect+driver://user:password@host:port/database`.
+
+    <Tip>
+      Use a dedicated read-only database user. BoardPulse AI only needs `SELECT` access on the tables you approve. A read-only user limits blast radius if credentials are ever compromised.
+    </Tip>
+  </Step>
+
+  <Step title="Set DEFAULT_SOURCE_INCLUDE_TABLES">
+    Specify the exact table names the AI is allowed to query, as a comma-separated list:
+
+    ```env
+    DEFAULT_SOURCE_INCLUDE_TABLES=orders,customers,products,invoices
+    ```
+
+    <Warning>
+      `DEFAULT_SOURCE_INCLUDE_TABLES` is a security boundary. Only tables listed here are exposed to the AI model and can appear in generated SQL. Omitting a table is the safest way to keep it private — the AI cannot query tables that are not on this list, even if the database user has access to them.
+    </Warning>
+  </Step>
+
+  <Step title="Set DEFAULT_SOURCE_SCHEMA (optional)">
+    If your tables live in a schema other than `public`, set it explicitly:
+
+    ```env
+    DEFAULT_SOURCE_SCHEMA=analytics
+    ```
+
+    Leave this variable blank to use the database default (`public` for PostgreSQL). The application normalizes empty strings to `null` and falls back to the database default automatically.
+  </Step>
+
+  <Step title="Disable demo data">
+    When connecting a real database, disable the built-in demo data so the AI works with your schema instead:
+
+    ```env
+    SEED_DEMO_DATA=false
+    ```
+  </Step>
+
+  <Step title="Restart the API container">
+    Docker Compose does not reload `.env` automatically. Use `up` — not `restart` — to pick up the new environment variables:
+
+    ```bash
+    docker compose up -d api
+    ```
+
+    Using `docker compose restart api` will not reload `.env` and your changes will not take effect.
+  </Step>
+</Steps>
+
+---
+
+## Example: connecting to Supabase
+
+Supabase provides a direct PostgreSQL connection URL in **Project Settings → Database → Connection string**. Use the `Session mode` (port 5432) URL for BoardPulse AI, since the application holds a persistent connection pool.
+
+```env
+DEFAULT_SOURCE_DATABASE_URL=postgresql+psycopg://postgres.abcdefghijkl:your-password@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+DEFAULT_SOURCE_INCLUDE_TABLES=orders,line_items,customers,products
+DEFAULT_SOURCE_SCHEMA=public
+SEED_DEMO_DATA=false
+```
+
+<Note>
+  Create a dedicated read-only role in Supabase and grant `SELECT` only on the tables in your allowlist. Do not use the `postgres` superuser for production connections.
+</Note>
+
+---
+
+## Verify the connection
+
+After restarting the API container, open the admin panel at `http://localhost:3001` and navigate to the workspace settings. The schema inspector will attempt to connect and display the discovered columns for each table in your allowlist.
+
+If the connection fails, the admin panel shows an error. Common causes:
+
+| Symptom | Likely cause |
+|---|---|
+| `Connection refused` | Wrong host, port, or the database is not reachable from the Docker network |
+| `Authentication failed` | Wrong username or password |
+| `Table not found` | Table name in `DEFAULT_SOURCE_INCLUDE_TABLES` does not match the actual table name (case-sensitive) |
+| `Schema not found` | `DEFAULT_SOURCE_SCHEMA` is set to a schema that does not exist |
+
+---
+
+## Security recommendations
+
+<CardGroup cols={2}>
+  <Card title="Use a read-only user" icon="user-lock">
+    Grant `SELECT` only on the tables in your allowlist. BoardPulse AI never writes to your source database, so no write permissions are needed.
+  </Card>
+  <Card title="Keep the allowlist minimal" icon="list-check">
+    Only add tables the AI genuinely needs to answer business questions. Sensitive tables such as `users` or `payments` should stay off the list unless required.
+  </Card>
+  <Card title="Rotate credentials regularly" icon="arrows-rotate">
+    Use a database user dedicated to BoardPulse AI so credentials can be rotated independently of other applications.
+  </Card>
+  <Card title="Use internal networking" icon="network-wired">
+    Where possible, run BoardPulse AI in the same VPC or private network as your database to avoid exposing database ports to the internet.
+  </Card>
+</CardGroup>

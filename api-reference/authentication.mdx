@@ -1,0 +1,67 @@
+---
+title: 'Authentication — API keys and bearer tokens explained'
+description: 'The main API requires no auth. The OpenAI-compatible endpoint requires a Bearer token set via the BOARDPULSE_OPENAI_COMPAT_KEY environment variable.'
+---
+
+BoardPulse AI uses different authentication models for its two API surfaces. The main REST API is open by design for internal and development use, while the OpenAI-compatible endpoint uses a Bearer token to protect integrations exposed to chat clients like Open WebUI.
+
+## Main API (`/api/v1/`)
+
+All endpoints under `/api/v1/` — including health, chat, workspaces, and exports — require **no authentication**. This is intentional for the MVP stage, where the API is expected to run in a trusted internal network or behind a reverse proxy.
+
+<Warning>
+  Do not expose `/api/v1/` directly to the public internet without adding authentication at the infrastructure level (e.g., a reverse proxy with access controls).
+</Warning>
+
+## OpenAI-compatible endpoint (`/openai/v1/`)
+
+The endpoints under `/openai/v1/` require an `Authorization` header with a Bearer token. This protects integrations where the API is accessible from a browser-based chat client.
+
+### Passing the token
+
+Include the token in every request as an HTTP header:
+
+```bash
+Authorization: Bearer <BOARDPULSE_OPENAI_COMPAT_KEY>
+```
+
+Example request:
+
+```bash
+curl http://localhost:8000/openai/v1/models \
+  -H "Authorization: Bearer boardpulse-dev-key"
+```
+
+### Configuring the key
+
+Set the `BOARDPULSE_OPENAI_COMPAT_KEY` environment variable to control the expected token value:
+
+| Variable | Default | Description |
+|---|---|---|
+| `BOARDPULSE_OPENAI_COMPAT_KEY` | `boardpulse-dev-key` | Bearer token required for `/openai/v1/` endpoints |
+
+<Warning>
+  The default key `boardpulse-dev-key` is publicly known. Always set a strong, unique value for `BOARDPULSE_OPENAI_COMPAT_KEY` before deploying to production.
+</Warning>
+
+### Error responses
+
+If the `Authorization` header is missing or the token does not match:
+
+**Missing token (no `Authorization` header provided):**
+
+```json
+{
+  "detail": "Missing bearer token"
+}
+```
+
+**Wrong token (header present but value does not match):**
+
+```json
+{
+  "detail": "Invalid API key"
+}
+```
+
+Both errors return HTTP `401 Unauthorized`.

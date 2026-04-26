@@ -1,0 +1,95 @@
+---
+title: "Use BoardPulse AI through Open WebUI's chat interface"
+description: "BoardPulse AI exposes an OpenAI-compatible endpoint so you can query your business data through Open WebUI's familiar chat interface."
+---
+
+BoardPulse AI ships with an OpenAI-compatible API endpoint, which means any client that speaks the OpenAI chat completions protocol can connect to it — including [Open WebUI](https://openwebui.com). The default Docker Compose setup starts Open WebUI pre-configured to point at BoardPulse AI, so you can start asking questions through a polished chat interface without any extra setup.
+
+## Accessing Open WebUI
+
+Open a browser and go to:
+
+```
+http://localhost:3002
+```
+
+Open WebUI is available as soon as the Docker Compose stack is running. No login is required in the default configuration.
+
+## Selecting the model
+
+In the Open WebUI model selector, choose **boardpulse-executive**. This model name is registered by the OpenAI-compatible endpoint and routes all requests through the BoardPulse AI pipeline.
+
+<Steps>
+  <Step title="Open the model selector">
+    Click the model name at the top of the chat window to open the dropdown.
+  </Step>
+  <Step title="Select boardpulse-executive">
+    Choose **boardpulse-executive** from the list. If it does not appear, confirm that the BoardPulse AI backend is running and that Open WebUI is pointed at the correct `OPENAI_API_BASE_URL`.
+  </Step>
+  <Step title="Ask your first question">
+    Type a business question in plain language and press Enter. BoardPulse AI will respond with a formatted answer, data table, chart (if applicable), and export download links.
+  </Step>
+</Steps>
+
+## What the response looks like
+
+The OpenAI-compatible endpoint formats the `ChatResponse` into rich markdown that Open WebUI renders inline:
+
+<CardGroup cols={2}>
+  <Card title="Executive summary" icon="align-left">
+    A professional natural-language answer summarizing the query result.
+  </Card>
+  <Card title="Data table" icon="table">
+    Up to 20 rows displayed inline. A note appears when the full result set is larger.
+  </Card>
+  <Card title="Chart" icon="chart-bar">
+    If a chart was generated, it is embedded as a base64 PNG image rendered directly in the chat.
+  </Card>
+  <Card title="Export links" icon="download">
+    Clickable CSV and XLSX download links for the full result set.
+  </Card>
+</CardGroup>
+
+A collapsible **Technical Details (SQL)** section at the bottom of every response shows the generated SQL, the executed SQL (with any applied limits), the active provider, and the name of the user who made the request.
+
+## Authentication
+
+If `BOARDPULSE_OPENAI_COMPAT_KEY` is set, the endpoint requires a Bearer token. Open WebUI passes this token via the `Authorization` header automatically when configured:
+
+```bash
+BOARDPULSE_OPENAI_COMPAT_KEY=your-secret-key
+```
+
+If `BOARDPULSE_OPENAI_COMPAT_KEY` is empty or unset, the endpoint accepts requests without authentication. This is fine for local development but should not be used in production.
+
+<Warning>
+  Always set `BOARDPULSE_OPENAI_COMPAT_KEY` in production deployments. Leaving the endpoint open without authentication exposes your database query interface to anyone with network access.
+</Warning>
+
+## Docker Compose configuration
+
+The connection between Open WebUI and BoardPulse AI is configured via the `OPENAI_API_BASE_URL` environment variable in `docker-compose.yml`:
+
+```yaml
+openwebui:
+  environment:
+    OPENAI_API_BASE_URL: http://api:8000/openai/v1
+    OPENAI_API_KEY: ${BOARDPULSE_OPENAI_COMPAT_KEY:-boardpulse-dev-key}
+```
+
+The `api` hostname resolves to the BoardPulse AI backend container within the Docker network.
+
+## User identity forwarding
+
+Open WebUI forwards two headers with every request that BoardPulse AI uses for audit logging:
+
+| Header | Description |
+|---|---|
+| `x-openwebui-user-name` | Display name of the logged-in Open WebUI user |
+| `x-openwebui-user-email` | Email address of the logged-in Open WebUI user |
+
+These values appear in the **Technical Details** section of every response under **Requested by**, giving you a full audit trail of who asked what and when.
+
+<Note>
+  The 20-row display limit applies only to the inline table in the Open WebUI chat. Export files always contain the complete result set. Click the CSV or XLSX link in the response to download all rows.
+</Note>

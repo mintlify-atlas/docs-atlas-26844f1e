@@ -1,0 +1,116 @@
+---
+title: "Deploy BoardPulse AI using Docker Compose services"
+description: "Run all BoardPulse AI services locally or on a server using Docker Compose, with optional GPU-accelerated Ollama for local model inference."
+---
+
+BoardPulse AI ships as a set of Docker Compose services that start together with a single command. This page covers every service in the stack, the startup sequence, port mappings, and how to manage the running environment.
+
+## Services
+
+The `docker-compose.yml` defines six services. The `ollama` service is gated behind the `local-models` profile and only starts when you opt in.
+
+<CardGroup cols={2}>
+  <Card title="api" icon="server">
+    FastAPI backend on port **8000**. Handles chat queries, SQL execution, workspace management, and the OpenAI-compatible endpoint.
+  </Card>
+  <Card title="admin" icon="layout-dashboard">
+    Next.js admin panel on port **3001**. Use it to verify your database connection and inspect the detected schema.
+  </Card>
+  <Card title="postgres" icon="database">
+    PostgreSQL 16 on port **5432**. Stores BoardPulse AI's internal data and, by default, seeds demo business data on first run.
+  </Card>
+  <Card title="redis" icon="bolt">
+    Redis 7 on port **6379**. Used by the API for caching and task coordination.
+  </Card>
+  <Card title="openwebui" icon="message-circle">
+    Open WebUI on port **3002**. The primary chat interface for end users, pre-configured to talk to the `api` service.
+  </Card>
+  <Card title="ollama" icon="cpu">
+    Ollama on port **11435** (optional). Serves local AI models. Only starts when you use the `local-models` profile.
+  </Card>
+</CardGroup>
+
+## Port mapping
+
+| Service | Host port | Container port |
+|---------|-----------|----------------|
+| `api` | 8000 | 8000 |
+| `admin` | 3001 | 3001 |
+| `postgres` | 5432 | 5432 |
+| `redis` | 6379 | 6379 |
+| `openwebui` | 3002 | 8080 |
+| `ollama` | 11435 | 11434 |
+
+## Starting the stack
+
+<Steps>
+  <Step title="Copy and configure the environment file">
+    Copy `.env.example` to `.env` and open it in your editor:
+
+    ```bash
+    cp .env.example .env
+    ```
+
+    At minimum, set `DEFAULT_SOURCE_DATABASE_URL` to point at the database you want BoardPulse AI to query. All other values have sensible defaults for local development.
+
+    ```env
+    DEFAULT_SOURCE_DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
+    DEFAULT_SOURCE_INCLUDE_TABLES=sales_orders,invoices,inventory_items
+    OPENWEBUI_SECRET_KEY=replace-me-with-a-long-random-secret
+    ```
+  </Step>
+  <Step title="Build and start all services">
+    Run the following command from the repository root. This builds the `api` and `admin` images and starts all services in the background:
+
+    ```bash
+    docker compose up --build -d
+    ```
+
+    To include the Ollama local-model service, use the `local-models` profile instead:
+
+    ```bash
+    docker compose --profile local-models up --build -d
+    ```
+  </Step>
+  <Step title="Verify all services are running">
+    Check that every container is healthy before proceeding:
+
+    ```bash
+    docker compose ps
+    ```
+
+    All listed services should show a `running` status. If any container has exited, check its logs with `docker compose logs -f <service>`.
+  </Step>
+</Steps>
+
+<Note>
+  Always use `docker compose up -d` to apply changes from `.env` — not `docker compose restart`. The `restart` command does not reload environment variable changes.
+</Note>
+
+## Viewing logs
+
+Stream live logs from any service using the `-f` flag:
+
+```bash
+docker compose logs -f api
+```
+
+Replace `api` with any service name (`admin`, `postgres`, `redis`, `openwebui`, `ollama`) to tail its output.
+
+## Stopping the stack
+
+To stop all running containers without removing their data volumes:
+
+```bash
+docker compose down
+```
+
+To also delete all persistent data (database, Redis, Open WebUI, and Ollama model files), add the `-v` flag:
+
+```bash
+docker compose down -v
+```
+
+<Warning>
+  Running `docker compose down -v` permanently deletes all stored data, including the PostgreSQL database and any Ollama models you have pulled. Only use this flag when you intentionally want a clean state.
+</Warning>

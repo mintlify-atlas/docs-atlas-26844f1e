@@ -1,0 +1,95 @@
+{
+  "projectType": "saas",
+  "projectName": "BoardPulse AI",
+  "projectDescription": "An executive AI copilot that connects to live business databases and answers natural-language questions with auditable SQL, charts, and exportable reports.",
+  "theme": "luma",
+  "primaryColor": "#6366F1",
+  "lightColor": "#EEF2FF",
+  "darkColor": "#3730A3",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment",
+              "configuration/database-connection",
+              "configuration/model-providers"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/conversational-chat",
+              "features/sql-guardrails",
+              "features/exports",
+              "features/open-webui"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/local-models",
+              "deployment/monitoring"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api-reference/health",
+              "api-reference/chat",
+              "api-reference/workspaces",
+              "api-reference/exports",
+              "api-reference/openai-compat"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Natural language to SQL (NL2SQL) with LangGraph orchestration",
+    "Read-only SQL guardrails powered by SQLGlot",
+    "Multi-provider model routing: cloud (OpenAI), local (Ollama), mock",
+    "Live data connection to PostgreSQL and other SQL databases",
+    "Auditable SQL with full execution trace",
+    "CSV and XLSX export generation per query response",
+    "OpenAI-compatible API endpoint for Open WebUI integration",
+    "Next.js admin panel for workspace and schema management",
+    "Docker Compose deployment with optional Ollama GPU support",
+    "Demo data seeding for local development"
+  ],
+  "publicApiSurface": [
+    "GET /api/v1/health",
+    "POST /api/v1/chat/query",
+    "GET /api/v1/workspaces/{workspace_id}/source",
+    "POST /api/v1/workspaces/{workspace_id}/test-connection",
+    "GET /api/v1/workspaces/{workspace_id}/schema",
+    "GET /api/v1/exports/{filename}",
+    "GET /openai/v1/models",
+    "POST /openai/v1/chat/completions"
+  ]
+}

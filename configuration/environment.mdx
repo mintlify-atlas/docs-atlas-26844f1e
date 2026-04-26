@@ -1,0 +1,196 @@
+---
+title: "Environment variables and .env configuration guide"
+description: "A reference for every environment variable BoardPulse AI reads from your .env file, grouped by category with types, defaults, and descriptions."
+---
+
+BoardPulse AI is configured entirely through environment variables loaded from a `.env` file at the root of the project. Copy the provided example file to get started, then adjust values for your environment. All settings have sensible defaults for local development — production deployments will need at minimum a real database URL and a model provider.
+
+## Getting started
+
+<Steps>
+  <Step title="Copy the example file">
+    ```bash
+    cp .env.example .env
+    ```
+  </Step>
+  <Step title="Edit .env for your environment">
+    Open `.env` in your editor and update values as described below. At a minimum, set `DEFAULT_SOURCE_DATABASE_URL`, `DEFAULT_MODEL_PROVIDER`, and the corresponding API key or Ollama settings.
+  </Step>
+  <Step title="Restart the stack">
+    Docker Compose does not hot-reload environment variables. After saving `.env`, bring the stack back up:
+
+    ```bash
+    docker compose up -d
+    ```
+  </Step>
+</Steps>
+
+---
+
+## App settings
+
+General application identity and server configuration.
+
+<ParamField body="APP_ENVIRONMENT" type="string" default="development">
+  Runtime environment label. Set to `production` in production deployments. Affects logging verbosity and error detail.
+</ParamField>
+
+<ParamField body="APP_HOST" type="string" default="0.0.0.0">
+  Host address the API server binds to. The default binds to all interfaces inside the container.
+</ParamField>
+
+<ParamField body="APP_PORT" type="integer" default="8000">
+  Port the API server listens on inside the container.
+</ParamField>
+
+<ParamField body="APP_NAME" type="string" default="BoardPulse AI API">
+  Display name returned in API metadata responses.
+</ParamField>
+
+<ParamField body="API_V1_PREFIX" type="string" default="/api/v1">
+  URL prefix for all v1 API routes.
+</ParamField>
+
+<ParamField body="CORS_ORIGINS" type="string" default="http://localhost:3000,http://localhost:3001">
+  Comma-separated list of allowed CORS origins. Add your frontend domain here for production deployments.
+
+  ```env
+  CORS_ORIGINS=https://app.yourcompany.com,https://admin.yourcompany.com
+  ```
+</ParamField>
+
+---
+
+## Database
+
+Settings that control the BoardPulse internal database and the client source database it queries.
+
+<ParamField body="DATABASE_URL" type="string" default="postgresql+psycopg://boardpulse:boardpulse@postgres:5432/boardpulse">
+  SQLAlchemy connection URL for the BoardPulse internal database. This stores workspaces, query history, and schema cache — not your business data.
+</ParamField>
+
+<ParamField body="DEFAULT_WORKSPACE_ID" type="string" default="default">
+  Identifier for the default workspace created on first boot. Used when no workspace is explicitly specified in a request.
+</ParamField>
+
+<ParamField body="DEFAULT_SOURCE_DATABASE_URL" type="string" default="same as DATABASE_URL">
+  SQLAlchemy connection URL for the source database BoardPulse AI queries. This is your business data. Falls back to `DATABASE_URL` if not set. See [Connecting a database](/configuration/database-connection) for supported URL formats.
+</ParamField>
+
+<ParamField body="DEFAULT_SOURCE_SCHEMA" type="string" default="public">
+  Database schema to inspect and query. Leave blank to use the database default (`public` for PostgreSQL).
+</ParamField>
+
+<ParamField body="DEFAULT_SOURCE_INCLUDE_TABLES" type="string" default="sales_orders,invoices,inventory_items">
+  Comma-separated allowlist of table names the AI may query. Only these tables are exposed to the model and the SQL guardrail layer.
+</ParamField>
+
+<ParamField body="QUERY_MAX_ROWS" type="integer" default="200">
+  Maximum number of rows returned by any single query. Increase with caution on large datasets.
+</ParamField>
+
+<ParamField body="EXPORTS_DIR" type="string" default="/tmp/boardpulse-exports">
+  Directory where CSV and XLSX export files are written before download. Make sure this path exists and is writable inside the container.
+</ParamField>
+
+<ParamField body="SEED_DEMO_DATA" type="boolean" default="true">
+  When `true`, the API seeds sample sales, invoice, and inventory data into the internal database on first boot. Useful for evaluating BoardPulse AI without connecting a real database.
+</ParamField>
+
+<Warning>
+  Set `SEED_DEMO_DATA=false` in production. Demo data is seeded into the internal database and is not appropriate for live environments.
+</Warning>
+
+---
+
+## Redis
+
+<ParamField body="REDIS_URL" type="string" default="redis://redis:6379/0">
+  Connection URL for the Redis instance used for caching and background task queuing.
+</ParamField>
+
+---
+
+## Model providers
+
+Controls which AI provider generates SQL queries. See [Configuring model providers](/configuration/model-providers) for detailed setup.
+
+<ParamField body="DEFAULT_MODEL_PROVIDER" type="string" default="mock">
+  Default provider used when a request does not specify one. Valid values: `mock`, `cloud`, `local`.
+</ParamField>
+
+<ParamField body="OPENAI_API_KEY" type="string" default="">
+  API key for OpenAI or any OpenAI-compatible provider. Leave blank when using `mock` or `local` mode.
+</ParamField>
+
+<ParamField body="OPENAI_MODEL" type="string" default="gpt-4.1-mini">
+  Model name passed to the OpenAI-compatible endpoint.
+</ParamField>
+
+<ParamField body="OPENAI_BASE_URL" type="string" default="https://api.openai.com/v1">
+  Base URL for the OpenAI-compatible API. Override to point at a different provider such as Azure OpenAI or a local proxy.
+</ParamField>
+
+<ParamField body="OLLAMA_ENABLED" type="boolean" default="false">
+  Enable the Ollama local model backend. Set to `true` when running Ollama alongside the stack.
+</ParamField>
+
+<ParamField body="OLLAMA_BASE_URL" type="string" default="http://ollama:11434">
+  URL of your Ollama instance. Inside Docker Compose this points to the `ollama` service.
+</ParamField>
+
+<ParamField body="OLLAMA_MODEL" type="string" default="qwen3:8b">
+  Ollama model tag to use for query generation.
+</ParamField>
+
+---
+
+## Open WebUI
+
+Variables used by the OpenAI-compatible endpoint and the Open WebUI integration.
+
+<ParamField body="BOARDPULSE_OPENAI_COMPAT_KEY" type="string" default="boardpulse-dev-key">
+  Bearer token clients must send to the BoardPulse OpenAI-compatible endpoint. Change this to a strong random value in production.
+</ParamField>
+
+<ParamField body="OPENWEBUI_SECRET_KEY" type="string" default="replace-me-with-a-long-random-secret">
+  Secret key used by Open WebUI for session signing. Must be a long, random string in production.
+</ParamField>
+
+<ParamField body="OPENWEBUI_ENABLE_OLLAMA_API" type="boolean" default="false">
+  When `true`, Open WebUI also exposes the Ollama native API alongside the OpenAI-compatible interface.
+</ParamField>
+
+---
+
+## Frontend
+
+<ParamField body="NEXT_PUBLIC_API_BASE_URL" type="string" default="http://localhost:8000/api/v1">
+  API base URL used by the Next.js frontend at build time and in the browser. Must be reachable from the user's browser — not the Docker network name.
+</ParamField>
+
+<ParamField body="API_INTERNAL_BASE_URL" type="string" default="http://api:8000/api/v1">
+  API base URL used by server-side Next.js code. Uses the Docker Compose service name (`api`) so requests stay on the internal network.
+</ParamField>
+
+---
+
+## Postgres
+
+Credentials for the managed PostgreSQL container included in the Docker Compose stack.
+
+<ParamField body="POSTGRES_DB" type="string" default="boardpulse">
+  Database name created inside the Postgres container.
+</ParamField>
+
+<ParamField body="POSTGRES_USER" type="string" default="boardpulse">
+  Username for the Postgres container.
+</ParamField>
+
+<ParamField body="POSTGRES_PASSWORD" type="string" default="boardpulse">
+  Password for the Postgres container. Change this to a strong, unique value in any non-local environment.
+</ParamField>
+
+<Tip>
+  These three variables configure the bundled Postgres container only. If you bring your own PostgreSQL instance, set `DATABASE_URL` directly and ignore these variables.
+</Tip>

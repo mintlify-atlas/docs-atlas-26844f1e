@@ -1,81 +1,146 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with BoardPulse AI in under 10 minutes"
+description: "Deploy BoardPulse AI with Docker, configure your .env, pull the AI model, and run your first natural-language query against live business data."
 ---
 
-## Get started in three steps
+BoardPulse AI ships as a set of Docker services that you can have running on a single machine in minutes. This guide walks you through configuring your environment, pulling the AI model, and sending your first query against the built-in demo dataset.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Prerequisites (NVIDIA GPU — local models only)">
+    If you plan to run AI inference locally with Ollama, your host machine needs NVIDIA GPU support configured for Docker. Skip this step if you are using the `cloud` or `mock` provider instead.
 
-### Step 1: Set up your local environment
+    ```bash
+    sudo apt-get install -y nvidia-container-toolkit
+    sudo nvidia-ctk runtime configure --runtime=docker
+    sudo systemctl restart docker
+    ```
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    <Note>
+      Cloud and mock providers work on any machine with Docker installed — no GPU required.
+    </Note>
+  </Step>
 
-### Step 2: Deploy your changes
+  <Step title="Copy and configure your environment file">
+    Copy the example environment file, then open it and set the variables that control your data source and AI provider.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    cp .env.example .env
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    Key variables to review before starting:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    | Variable | Default | Description |
+    |---|---|---|
+    | `DEFAULT_SOURCE_DATABASE_URL` | local PostgreSQL | Connection URL for the database BoardPulse AI will query |
+    | `DEFAULT_SOURCE_INCLUDE_TABLES` | `sales_orders,invoices,inventory_items` | Comma-separated allowlist of tables the AI can read |
+    | `DEFAULT_MODEL_PROVIDER` | `mock` | AI provider: `mock`, `cloud`, or `local` |
+    | `OLLAMA_MODEL` | `qwen3:8b` | Model name used when `DEFAULT_MODEL_PROVIDER=local` |
+    | `OPENAI_API_KEY` | _(empty)_ | Required when `DEFAULT_MODEL_PROVIDER=cloud` |
+    | `SEED_DEMO_DATA` | `true` | Seeds `sales_orders`, `invoices`, and `inventory_items` on startup |
 
-### Step 3: Go live
+    <Tip>
+      Leave `SEED_DEMO_DATA=true` and `DEFAULT_SOURCE_INCLUDE_TABLES` at their defaults to use the built-in demo dataset — no external database needed.
+    </Tip>
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Start all services">
+    Use the `local-models` Docker Compose profile to include the Ollama service alongside the API, admin panel, PostgreSQL, Redis, and Open WebUI.
+
+    ```bash
+    docker compose --profile local-models up --build -d
+    ```
+
+    If you are using the `cloud` or `mock` provider and do not need Ollama, omit the profile flag:
+
+    ```bash
+    docker compose up --build -d
+    ```
+
+    <Warning>
+      Always use `up -d` rather than `restart` when changing `.env`. The `restart` command does not reload environment variables.
+    </Warning>
+  </Step>
+
+  <Step title="Pull the AI model">
+    After the Ollama container is running, download the model. This step is required before the API will return real AI responses when using the `local` provider.
+
+    ```bash
+    docker compose exec ollama ollama pull qwen3:8b
+    ```
+
+    The download is several gigabytes. Wait for it to complete before sending queries.
+  </Step>
+
+  <Step title="Access the interfaces">
+    Once all containers are healthy, three interfaces are available:
+
+    | Interface | URL | Purpose |
+    |---|---|---|
+    | Open WebUI | [http://localhost:3002](http://localhost:3002) | Conversational chat — select the `boardpulse-executive` model |
+    | Admin panel | [http://localhost:3001](http://localhost:3001) | Workspace configuration and schema inspection |
+    | API docs | [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive Swagger UI for all endpoints |
+
+    <Note>
+      In Open WebUI, select the **boardpulse-executive** model from the model selector to route queries through the BoardPulse AI backend.
+    </Note>
+  </Step>
+
+  <Step title="Run your first query">
+    The demo dataset is seeded automatically on startup and contains three tables: `sales_orders`, `invoices`, and `inventory_items`. Send a query using `curl` or any HTTP client:
+
+    ```bash
+    curl -s -X POST http://localhost:8000/api/v1/chat/query \
+      -H "Content-Type: application/json" \
+      -d '{
+        "message": "What are the top 10 sales orders by total amount?",
+        "workspace_id": "default",
+        "include_sql": true
+      }'
+    ```
+
+    A successful response looks like this:
+
+    ```json
+    {
+      "answer": "Here are the top 10 sales orders by total amount...",
+      "sql": "SELECT id, customer_name, total_amount FROM sales_orders ORDER BY total_amount DESC LIMIT 10",
+      "executed_sql": "SELECT id, customer_name, total_amount FROM sales_orders ORDER BY total_amount DESC LIMIT 10",
+      "provider": "mock",
+      "table": {
+        "columns": ["id", "customer_name", "total_amount"],
+        "rows": [{"id": 1001, "customer_name": "Acme Corp", "total_amount": 48200.00}],
+        "row_count": 1
+      },
+      "exports": [
+        { "format": "csv", "filename": "top-10-sales-orders-1714123456.csv", "url": "/api/v1/exports/top-10-sales-orders-1714123456.csv" },
+        { "format": "xlsx", "filename": "top-10-sales-orders-1714123456.xlsx", "url": "/api/v1/exports/top-10-sales-orders-1714123456.xlsx" }
+      ],
+      "warnings": [],
+      "meta": {
+        "source_dialect": "postgresql",
+        "approved_tables": ["sales_orders", "invoices", "inventory_items"],
+        "row_count": 10
+      }
+    }
+    ```
+
+    The `sql` field shows exactly what was executed — nothing runs without passing the SQL guardrail layer first.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Connect your database" icon="database" href="/configuration/database-connection">
+    Replace the demo dataset with your own Supabase, RDS, or on-premise PostgreSQL instance
+  </Card>
+  <Card title="Configure model providers" icon="robot" href="/configuration/model-providers">
+    Switch from mock to OpenAI or a local Ollama model for real AI responses
+  </Card>
+  <Card title="SQL guardrails" icon="shield-check" href="/features/sql-guardrails">
+    Understand how BoardPulse AI validates every query before execution
+  </Card>
+  <Card title="API reference" icon="code" href="/api-reference/chat">
+    Full request and response schema for the chat endpoint
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

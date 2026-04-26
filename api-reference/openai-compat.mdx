@@ -1,0 +1,205 @@
+---
+title: 'OpenAI-compatible API for chat integrations'
+description: 'Drop-in OpenAI ChatCompletion endpoint that lets Open WebUI and other compatible clients connect directly to BoardPulse AI without code changes.'
+---
+
+BoardPulse AI exposes an OpenAI-compatible API surface at `/openai/v1/`. This lets you point any client that speaks the OpenAI ChatCompletion format — such as Open WebUI, LiteLLM, or your own tooling — directly at BoardPulse AI without any custom integration code.
+
+All endpoints under `/openai/v1/` require a Bearer token. See [Authentication](/api-reference/authentication) for how to configure and pass the token.
+
+## Base path
+
+```
+http://localhost:8000/openai/v1
+```
+
+---
+
+## GET /openai/v1/models
+
+Lists the AI models available through the OpenAI-compatible endpoint.
+
+### Authentication
+
+Requires `Authorization: Bearer <BOARDPULSE_OPENAI_COMPAT_KEY>`.
+
+### Response
+
+Returns an object in the standard OpenAI model list format.
+
+<ResponseField name="object" type="string">
+  Always `"list"`.
+</ResponseField>
+
+<ResponseField name="data" type="object[]">
+  List of available model cards.
+
+  <Expandable title="OpenAIModelCard fields">
+    <ResponseField name="id" type="string">
+      The model identifier. BoardPulse AI exposes `"boardpulse-executive"`.
+    </ResponseField>
+    <ResponseField name="object" type="string">
+      Always `"model"`.
+    </ResponseField>
+    <ResponseField name="created" type="integer">
+      Unix timestamp of when the model entry was created.
+    </ResponseField>
+    <ResponseField name="owned_by" type="string">
+      Always `"boardpulse"`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:8000/openai/v1/models \
+  -H "Authorization: Bearer boardpulse-dev-key"
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "boardpulse-executive",
+      "object": "model",
+      "created": 1714123456,
+      "owned_by": "boardpulse"
+    }
+  ]
+}
+```
+
+---
+
+## POST /openai/v1/chat/completions
+
+Accepts a request in the standard OpenAI ChatCompletion format. BoardPulse AI extracts the last user message, runs it through the chat graph, and returns a formatted markdown response that includes the executive summary, a data table (if applicable), chart image (if available), export download links, and a collapsible SQL details section.
+
+### Authentication
+
+Requires `Authorization: Bearer <BOARDPULSE_OPENAI_COMPAT_KEY>`.
+
+### Request body
+
+<ParamField body="model" type="string" default="boardpulse-executive">
+  The model to use. Pass `"boardpulse-executive"` or any string — the value is forwarded to the underlying chat graph.
+</ParamField>
+
+<ParamField body="messages" type="object[]" required>
+  The conversation messages in OpenAI format.
+
+  <Expandable title="OpenAIChatMessage fields">
+    <ParamField body="role" type="string" required>
+      The message role. One of `"system"`, `"user"`, or `"assistant"`. BoardPulse AI uses the last `"user"` message as the question.
+    </ParamField>
+    <ParamField body="content" type="string" required>
+      The message text.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="stream" type="boolean" default="false">
+  Streaming is accepted in the request schema but not implemented. All responses are returned as a single completion.
+</ParamField>
+
+### Response
+
+The response follows the standard OpenAI ChatCompletion response format.
+
+<ResponseField name="id" type="string">
+  A unique identifier for the completion, prefixed with `chatcmpl-boardpulse-`.
+</ResponseField>
+
+<ResponseField name="object" type="string">
+  Always `"chat.completion"`.
+</ResponseField>
+
+<ResponseField name="created" type="integer">
+  Unix timestamp of when the completion was created.
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  The model identifier echoed from the request.
+</ResponseField>
+
+<ResponseField name="choices" type="object[]">
+  The completion choices. BoardPulse AI always returns exactly one choice.
+
+  <Expandable title="choice fields">
+    <ResponseField name="index" type="integer">
+      Always `0`.
+    </ResponseField>
+    <ResponseField name="finish_reason" type="string">
+      Always `"stop"`.
+    </ResponseField>
+    <ResponseField name="message" type="object">
+      <ResponseField name="role" type="string">
+        Always `"assistant"`.
+      </ResponseField>
+      <ResponseField name="content" type="string">
+        The formatted markdown response, which may include the executive summary, a data table, a base64-encoded chart image, export download links, and a collapsible SQL details block.
+      </ResponseField>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="usage" type="object">
+  Token usage counts. BoardPulse AI returns zeros for all fields since token counting is not implemented at this layer.
+
+  <Expandable title="usage fields">
+    <ResponseField name="prompt_tokens" type="integer">Always `0`.</ResponseField>
+    <ResponseField name="completion_tokens" type="integer">Always `0`.</ResponseField>
+    <ResponseField name="total_tokens" type="integer">Always `0`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:8000/openai/v1/chat/completions \
+  -H "Authorization: Bearer boardpulse-dev-key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "boardpulse-executive",
+    "messages": [
+      {"role": "user", "content": "What were total sales by region last month?"}
+    ]
+  }'
+```
+
+```json
+{
+  "id": "chatcmpl-boardpulse-1714123456",
+  "object": "chat.completion",
+  "created": 1714123456,
+  "model": "boardpulse-executive",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Total sales last month were $1,284,500, led by the North region.\n\n### 📋 Resultados de la Consulta\n| Region | Total Sales |\n| --- | --- |\n| North | 512000 |\n| South | 398000 |\n| West | 374500 |\n\n⬇️ **Descargas:** [CSV](http://localhost:8000/api/v1/exports/report-1714123456.csv) | [XLSX](http://localhost:8000/api/v1/exports/report-1714123456.xlsx)\n\n<details><summary><b>🛠️ Detalles Técnicos (SQL)</b></summary>\n\n**SQL Generado:**\n```sql\nSELECT region, SUM(amount) AS total_sales FROM sales_orders GROUP BY region\n```\n\n**Provider:** openai\n</details>"
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  }
+}
+```
+
+## Connecting Open WebUI
+
+To connect Open WebUI to BoardPulse AI:
+
+1. In Open WebUI, go to **Settings → Connections → OpenAI API**.
+2. Set the **API base URL** to `http://localhost:8000/openai/v1`.
+3. Set the **API key** to the value of your `BOARDPULSE_OPENAI_COMPAT_KEY` environment variable.
+4. Select the `boardpulse-executive` model and start chatting.
+
+Open WebUI passes the authenticated user's name and email via `X-OpenWebUI-User-Name` and `X-OpenWebUI-User-Email` headers, which BoardPulse AI includes in the technical details section of each response.

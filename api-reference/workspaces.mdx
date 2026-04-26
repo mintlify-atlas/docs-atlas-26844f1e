@@ -1,0 +1,222 @@
+---
+title: 'Workspace API — inspect schema and test connections'
+description: 'Retrieve data source configuration, verify database connectivity, and explore the full table and column schema for any configured workspace.'
+---
+
+The workspace endpoints let you inspect how a workspace is configured, verify that its database connection is healthy, and browse the full schema available to the AI query engine. The default workspace ID is `"default"`.
+
+## GET /api/v1/workspaces/{workspace_id}/source
+
+Returns the data source configuration for a workspace, including the database dialect and the list of approved tables.
+
+### Path parameters
+
+<ParamField path="workspace_id" type="string" required>
+  The workspace identifier. Use `"default"` for the default workspace.
+</ParamField>
+
+### Response
+
+<ResponseField name="workspace_id" type="string">
+  The identifier of the workspace.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The human-readable name of the workspace.
+</ResponseField>
+
+<ResponseField name="dialect" type="string">
+  The SQL dialect of the source database (e.g., `"postgresql"`).
+</ResponseField>
+
+<ResponseField name="database_url_masked" type="string">
+  The database connection URL with credentials redacted for safe display.
+</ResponseField>
+
+<ResponseField name="schema" type="string | null">
+  The database schema to use, if configured. `null` means the database default.
+</ResponseField>
+
+<ResponseField name="include_tables" type="string[]">
+  The list of table names approved for querying by the AI.
+</ResponseField>
+
+<ResponseField name="read_only" type="boolean">
+  Whether the workspace operates in read-only mode. Always `true` for source workspaces.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:8000/api/v1/workspaces/default/source
+```
+
+```json
+{
+  "workspace_id": "default",
+  "name": "Default Workspace",
+  "dialect": "postgresql",
+  "database_url_masked": "postgresql+psycopg://boardpulse:***@postgres:5432/boardpulse",
+  "schema": null,
+  "include_tables": ["sales_orders", "invoices", "inventory_items"],
+  "read_only": true
+}
+```
+
+---
+
+## POST /api/v1/workspaces/{workspace_id}/test-connection
+
+Tests the database connection for a workspace and returns whether the connection succeeded.
+
+### Path parameters
+
+<ParamField path="workspace_id" type="string" required>
+  The workspace identifier. Use `"default"` for the default workspace.
+</ParamField>
+
+No request body is required.
+
+### Response
+
+<ResponseField name="workspace_id" type="string">
+  The identifier of the workspace that was tested.
+</ResponseField>
+
+<ResponseField name="connected" type="boolean">
+  `true` if the connection succeeded, `false` if it failed.
+</ResponseField>
+
+<ResponseField name="dialect" type="string">
+  The SQL dialect of the source database.
+</ResponseField>
+
+<ResponseField name="database_url_masked" type="string">
+  The database connection URL with credentials redacted.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  A human-readable message describing the connection result.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:8000/api/v1/workspaces/default/test-connection
+```
+
+```json
+{
+  "workspace_id": "default",
+  "connected": true,
+  "dialect": "postgresql",
+  "database_url_masked": "postgresql+psycopg://boardpulse:***@postgres:5432/boardpulse",
+  "message": "Connection successful"
+}
+```
+
+---
+
+## GET /api/v1/workspaces/{workspace_id}/schema
+
+Returns the full table and column schema for a workspace, including column types, nullability, primary keys, and foreign key relationships.
+
+### Path parameters
+
+<ParamField path="workspace_id" type="string" required>
+  The workspace identifier. Use `"default"` for the default workspace.
+</ParamField>
+
+### Response
+
+<ResponseField name="workspace_id" type="string">
+  The identifier of the workspace.
+</ResponseField>
+
+<ResponseField name="source" type="object">
+  The workspace source configuration. Same structure as the `/source` endpoint response.
+</ResponseField>
+
+<ResponseField name="tables" type="object[]">
+  List of tables in the workspace schema.
+
+  <Expandable title="WorkspaceTableInfo fields">
+    <ResponseField name="name" type="string">
+      The table name.
+    </ResponseField>
+    <ResponseField name="schema" type="string | null">
+      The database schema the table belongs to. `null` means the database default.
+    </ResponseField>
+    <ResponseField name="columns" type="object[]">
+      List of columns in the table.
+
+      <Expandable title="WorkspaceColumnInfo fields">
+        <ResponseField name="name" type="string">
+          The column name.
+        </ResponseField>
+        <ResponseField name="type" type="string">
+          The SQL data type (e.g., `"VARCHAR"`, `"INTEGER"`, `"TIMESTAMP"`).
+        </ResponseField>
+        <ResponseField name="nullable" type="boolean">
+          Whether the column accepts `NULL` values.
+        </ResponseField>
+        <ResponseField name="primary_key" type="boolean">
+          Whether this column is part of the primary key.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="primary_key" type="string[]">
+      List of column names that form the primary key.
+    </ResponseField>
+    <ResponseField name="foreign_keys" type="object[]">
+      List of foreign key constraints on the table.
+
+      <Expandable title="WorkspaceForeignKeyInfo fields">
+        <ResponseField name="constrained_columns" type="string[]">
+          Columns in this table that are part of the foreign key.
+        </ResponseField>
+        <ResponseField name="referred_table" type="string | null">
+          The table being referenced.
+        </ResponseField>
+        <ResponseField name="referred_columns" type="string[]">
+          Columns in the referenced table.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:8000/api/v1/workspaces/default/schema
+```
+
+```json
+{
+  "workspace_id": "default",
+  "source": {
+    "workspace_id": "default",
+    "name": "Default Workspace",
+    "dialect": "postgresql",
+    "database_url_masked": "postgresql+psycopg://boardpulse:***@postgres:5432/boardpulse",
+    "schema": null,
+    "include_tables": ["sales_orders", "invoices", "inventory_items"],
+    "read_only": true
+  },
+  "tables": [
+    {
+      "name": "sales_orders",
+      "schema": null,
+      "columns": [
+        {"name": "id", "type": "INTEGER", "nullable": false, "primary_key": true},
+        {"name": "region", "type": "VARCHAR", "nullable": true, "primary_key": false},
+        {"name": "amount", "type": "NUMERIC", "nullable": true, "primary_key": false},
+        {"name": "order_date", "type": "TIMESTAMP", "nullable": true, "primary_key": false}
+      ],
+      "primary_key": ["id"],
+      "foreign_keys": []
+    }
+  ]
+}
+```

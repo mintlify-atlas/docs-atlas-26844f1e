@@ -1,0 +1,84 @@
+---
+title: "BoardPulse AI: Executive AI Copilot for Live Business Data"
+description: "BoardPulse AI connects to your live SQL databases and answers natural-language questions with auditable SQL, charts, and exportable reports in seconds."
+---
+
+BoardPulse AI is an executive AI copilot that bridges the gap between your live business data and the decisions you need to make. Instead of waiting on reports or digging through dashboards, you ask a question in plain language and receive a professional answer backed by real data, a chart, and downloadable files — all in seconds.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Deploy BoardPulse AI and run your first query in under 10 minutes
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand how the AI copilot, SQL guardrails, and data layer work together
+  </Card>
+  <Card title="Connect a Database" icon="database" href="/configuration/database-connection">
+    Point BoardPulse AI at your Supabase, RDS, or on-premise PostgreSQL instance
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Integrate BoardPulse AI directly into your tools with the REST API
+  </Card>
+</CardGroup>
+
+## What BoardPulse AI does
+
+BoardPulse AI translates natural-language questions into verified SQL queries, executes them in read-only mode against your database, and returns structured answers — complete with data tables, charts, and CSV/XLSX downloads.
+
+<CardGroup cols={2}>
+  <Card title="Conversational chat" icon="comments" href="/features/conversational-chat">
+    Ask questions in plain language via Open WebUI or the REST API
+  </Card>
+  <Card title="SQL guardrails" icon="shield-check" href="/features/sql-guardrails">
+    Every query is validated before execution — only SELECT, only approved tables
+  </Card>
+  <Card title="Exports" icon="file-export" href="/features/exports">
+    Every response includes CSV and XLSX downloads ready to share
+  </Card>
+  <Card title="Open WebUI integration" icon="browser" href="/features/open-webui">
+    Connect via the OpenAI-compatible endpoint to the chat UI of your choice
+  </Card>
+</CardGroup>
+
+## How it works
+
+<Steps>
+  <Step title="Ask a question">
+    Submit a natural-language question through the chat interface or API — for example, "What were total sales by region last month?"
+  </Step>
+  <Step title="AI generates SQL">
+    BoardPulse AI uses an LLM (OpenAI, Ollama, or mock) to draft a SQL query against your approved table schema, then validates it with SQLGlot guardrails before execution.
+  </Step>
+  <Step title="Query executes read-only">
+    The validated query runs in strict read-only mode against your source database. Only SELECT statements against your allowlisted tables are permitted.
+  </Step>
+  <Step title="Receive answer, chart, and exports">
+    The response includes a professional executive summary, a data table, an optional chart, and ready-to-download CSV and XLSX files.
+  </Step>
+</Steps>
+
+## Model flexibility
+
+BoardPulse AI supports three model provider modes, selectable per request:
+
+| Provider | Description |
+|---|---|
+| `cloud` | OpenAI-compatible API (GPT-4.1-mini or any OpenAI model) |
+| `local` | Ollama running locally (e.g., `qwen3:8b`) |
+| `mock` | Deterministic mock responses for testing and development |
+
+<Tip>
+  Start with `mock` mode to validate your database connection and schema, then switch to `cloud` or `local` when you're ready for real AI responses.
+</Tip>
+
+## Security by design
+
+BoardPulse AI is built on a read-only-first principle. Your source database is never modified. Every query is:
+
+- Parsed and validated by SQLGlot before execution
+- Restricted to an explicit allowlist of tables you control
+- Executed with a configurable maximum row limit
+- Fully traceable — the exact SQL that ran is returned in every response
+
+<Note>
+  For production deployments, use a dedicated read-only database user with access only to the tables in your allowlist.
+</Note>
